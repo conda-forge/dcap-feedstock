@@ -16,7 +16,7 @@ source:
     - 0002-Check-for-_DARWIN_FEATURE_ONLY_64_BIT_INODE-and-defi.patch
 
 build:
-  number: 4
+  number: 5
   skip: win
   dynamic_linking:
     # rattler-build 0.81.0 wrongly reports bin/dccp -> lib/libdcap.so.1 (the
