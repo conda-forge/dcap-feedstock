@@ -1,0 +1,98 @@
+schema_version: 1
+
+context:
+  version: "2.47.14"
+
+package:
+  name: dcap
+  version: ${{ version }}
+
+source:
+  url: https://github.com/dCache/dcap/archive/${{ version }}.tar.gz
+  sha256: dda98990d93cded815ee425101674ad2f48438fff76b3d4d5d3f91e380e9cc49
+  patches:
+    - if: osx
+      then: 0001-Don-t-build-the-telnet-plugin.patch
+    - 0002-Check-for-_DARWIN_FEATURE_ONLY_64_BIT_INODE-and-defi.patch
+
+build:
+  number: 4
+  skip: win
+  dynamic_linking:
+    # rattler-build 0.81.0 wrongly reports bin/dccp -> lib/libdcap.so.1 (the
+    # package's own SONAME symlink) as overlinking on linux, so keep the default
+    # there (only warns) until prefix-dev/rattler-build#2975 is released.
+    overlinking_behavior: ${{ "error" if osx else "ignore" }}
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - ${{ compiler('cxx') }}
+    - automake
+    - make
+    - pkgconf
+    - libtool
+    - sed
+  host:
+    - gct
+    - krb5
+    - openssl
+    - zlib
+    # crypt() in the telnet tunnel plugin, which is only built on linux
+    - if: linux
+      then: libxcrypt
+    # Required for make check
+    - cunit
+  run_exports:
+    - ${{ pin_subpackage('dcap', upper_bound='x.x') }}
+
+tests:
+  - package_contents:
+      strict: true
+      bin:
+        - dccp
+      lib:
+        - dcap
+        - pdcap
+      include:
+        - dcap.h
+        - dcap_errno.h
+        - dc_hack.h
+      files:
+        - bin/dccp
+        - include/*.h
+        - lib/libdcap.*
+        - lib/libpdcap.*
+        - lib/libsslTunnel.*
+        - if: linux
+          then: lib/libtelnetTunnel.*
+        - share/man/man1/dccp.1
+        - share/doc/dcap-${{ version }}/**
+  - script:
+      - 'dccp 2>&1 | grep -F "LibDCAP version: ${{ version }}"'
+      # dccp falls back to plain POSIX I/O for local paths, which still goes
+      # through libdcap's open/read/write wrappers. On macOS this silently
+      # exits with 255, also with the existing 2.47.14 build 3 packages.
+      - if: linux
+        then:
+          - echo "dcap test payload" > source.txt
+          - dccp source.txt copy.txt
+          - cmp source.txt copy.txt
+
+about:
+  license: LGPL-2.0-only
+  license_file: COPYING.LIB
+  summary: The dCache dccp client
+  description: |
+    dcap is a POSIX like interface for accessing dCache, allowing unmodified
+    applications to access dCache transparently. This access method uses a
+    proprietary data transfer protocol, which can emulate POSIX access across
+    the LAN or WAN.
+  homepage: https://www.dcache.org
+  repository: https://github.com/dCache/dcap
+  documentation: https://www.dcache.org/manuals/libdcap.shtml
+
+extra:
+  recipe-maintainers:
+    - chrisburr
